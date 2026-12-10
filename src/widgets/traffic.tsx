@@ -16,7 +16,8 @@ async function fetchTraffic() {
         path: { site: site.id },
         query: { period: "24h", granularity: "hour", compare: "off" },
       })
-      return { ...site, points: data.rows.map(row => row.visitors) }
+      // The last bucket is the hour now under way, whose low count would read as a drop.
+      return { ...site, points: data.rows.slice(0, -1).map(row => row.visitors) }
     }),
   )
 }

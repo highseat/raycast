@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api"
+import { Action, ActionPanel, Color, Widget } from "@raycast/api"
 import { useCachedState } from "@raycast/utils"
 import { findSelectedSite } from "../components/site-picker"
 import { useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
@@ -56,15 +56,11 @@ export default function GoalsWidget() {
             key={goal.id}
             id={goal.id}
             title={goal.name}
-            subtitle={`${formatCount(goal.visitors)} visitors`}
             value={formatPercent(goal.rate)}
             fraction={goal.rate / 100}
             color={RING_COLORS[index % RING_COLORS.length]}
-            icon={{
-              source: goal.type === "page" ? Icon.Document : Icon.Bolt,
-              tintColor: RING_COLORS[index % RING_COLORS.length],
-            }}
-            tooltip={`${goal.name} on ${site.name}, last 7 days`}
+            // A ring with an icon moves its title into the tooltip, so these rings take none.
+            tooltip={`${formatCount(goal.visitors)} visitors on ${site.name}, last 7 days`}
             actions={
               <ActionPanel>
                 <Action.OpenInBrowser title="Open Dashboard" url={`${APP_URL}/${site.domain}`} />
