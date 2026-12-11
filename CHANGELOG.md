@@ -1,7 +1,8 @@
 # Highseat Changelog
 
-## [Menu Bar Sign-In] - {PR_MERGE_DATE}
+## [All Sites Total] - {PR_MERGE_DATE}
 
+- Live Visitors and Traffic widgets start with All Sites, every site added up
 - Live Visitors in the menu bar offers Connect Highseat when the sign-in has expired, instead of opening the browser on its own
 
 ## [Widgets] - 2026-12-11

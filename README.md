@@ -14,12 +14,12 @@ See your [Highseat](https://highseat.com) website analytics in Raycast, and ask 
 
 Add these to the top of Raycast's root search from Manage Widgets:
 
-- **Live Visitors** shows how many visitors are on each site right now. It reads the count again every minute while it's on screen.
-- **Traffic** charts each site's visitors per hour over the last 24 hours, with the total and its change against the 24 hours before.
+- **Live Visitors** shows how many visitors are on each site right now, with all your sites added up first. It reads the count again every minute while it's on screen.
+- **Traffic** charts each site's visitors per hour over the last 24 hours, with the total and its change against the 24 hours before. Its first line adds up all your sites.
 - **Site Stats** shows today's visitors, pageviews, bounce rate, session time and revenue for the site you last picked in a command.
 - **Goals** shows each goal's conversion rate over the last 7 days as a ring, for the same site.
 
-Click a site on a widget to open it in View Stats, or a goal to open View Goals. A widget never opens your browser on its own. Until you connect, it shows a Connect Highseat action.
+Click a site on a widget to open it in View Stats, All Sites to open View Sites, or a goal to open View Goals. A widget never opens your browser on its own. Until you connect, it shows a Connect Highseat action.
 
 ## AI
 
