@@ -1,9 +1,9 @@
-import { Action, ActionPanel, Color, Widget } from "@raycast/api"
+import { Color, Widget } from "@raycast/api"
 import { useCachedState } from "@raycast/utils"
 import { findSelectedSite } from "../components/site-picker"
-import { useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
+import { SiteItemActions, useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
 import { formatCount, formatPercent } from "../lib/format"
-import { api, APP_URL } from "../lib/highseat"
+import { api } from "../lib/highseat"
 
 const PERIOD = "7d"
 
@@ -31,13 +31,7 @@ export default function GoalsWidget() {
   return (
     <Widget.Gauges
       isLoading={isLoading}
-      actions={
-        <WidgetActions
-          connected={connected}
-          url={site ? `${APP_URL}/${site.domain}` : undefined}
-          onRefresh={revalidate}
-        />
-      }
+      actions={<WidgetActions connected={connected} site={site} command="view-goals" onRefresh={revalidate} />}
     >
       <WidgetEmptyState
         connected={connected}
@@ -61,11 +55,7 @@ export default function GoalsWidget() {
             color={RING_COLORS[index % RING_COLORS.length]}
             // A ring with an icon moves its title into the tooltip, so these rings take none.
             tooltip={`${formatCount(goal.visitors)} visitors on ${site.name}, last 7 days`}
-            actions={
-              <ActionPanel>
-                <Action.OpenInBrowser title="Open Dashboard" url={`${APP_URL}/${site.domain}`} />
-              </ActionPanel>
-            }
+            actions={<SiteItemActions site={site} command="view-goals" />}
           />
         ))}
     </Widget.Gauges>

@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Color, Widget } from "@raycast/api"
-import { useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
+import { Color, Widget } from "@raycast/api"
+import { SiteItemActions, useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
 import { formatChange, formatCount } from "../lib/format"
-import { api, APP_URL } from "../lib/highseat"
+import { api } from "../lib/highseat"
 import { getChangeColor } from "../lib/overview"
 
 /** A charts card shows at most twelve charts, so later sites are never read. */
@@ -56,11 +56,7 @@ export default function TrafficWidget() {
                 { text: formatCount(site.visitors), tooltip: "Visitors in the last 24 hours" },
                 ...(change ? [{ text: { value: change, color }, tooltip: "Against the 24 hours before" }] : []),
               ]}
-              actions={
-                <ActionPanel>
-                  <Action.OpenInBrowser title="Open Dashboard" url={`${APP_URL}/${site.domain}`} />
-                </ActionPanel>
-              }
+              actions={<SiteItemActions site={site} command="view-stats" />}
             />
           )
         })}
