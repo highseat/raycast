@@ -1,7 +1,14 @@
-import { Icon, launchCommand, LaunchType, MenuBarExtra, open } from "@raycast/api"
-import { useCachedPromise, useCachedState } from "@raycast/utils"
+import { Color, environment, Icon, Keyboard, launchCommand, LaunchType, MenuBarExtra, open } from "@raycast/api"
+import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils"
+import { findSelectedSite, getSiteIcon, SiteOverview } from "./components/site-picker"
 import { formatCount } from "./lib/format"
-import { api, APP_URL, isConnected } from "./lib/highseat"
+import { api, APP_URL, cache, isConnected, LIVE_SITES_KEY } from "./lib/highseat"
+
+async function fetchOverviews(siteId: string | undefined) {
+  const { data: sites } = await api.get("/sites/overview")
+  cache.set(LIVE_SITES_KEY, JSON.stringify(sites))
+  return { connected: true as const, sites, site: findSelectedSite(sites, siteId) }
+}
 
 /**
  * A menu bar command also runs in the background, so it never starts a sign-in on its own. Without
@@ -10,17 +17,21 @@ import { api, APP_URL, isConnected } from "./lib/highseat"
 async function fetchLive(siteId: string | undefined) {
   if (!(await isConnected())) return { connected: false as const }
 
-  const { data: sites } = await api.get("/sites")
-  const site = sites.find(row => row.id === siteId) ?? sites[0]
-  if (!site) return { connected: true as const, sites }
+  // Opening the menu reads every site in one call. A background refresh reads only the menu bar's site.
+  const cached = cache.get(LIVE_SITES_KEY)
+  if (environment.launchType !== LaunchType.Background || !cached) return fetchOverviews(siteId)
 
-  const path = { site: site.id }
-  const [realtime, today] = await Promise.all([
-    api.get("/sites/{site}/realtime", { path }),
-    api.get("/sites/{site}/overview", { path, query: { period: "day" } }),
-  ])
+  const sites: SiteOverview[] = JSON.parse(cached)
+  const site = findSelectedSite(sites, siteId)
+  if (!site) return fetchOverviews(siteId)
 
-  return { connected: true as const, sites, site, live: realtime.data.visitors, today: today.data.visitors }
+  try {
+    const realtime = await api.get("/sites/{site}/realtime", { path: { site: site.id } })
+    return { connected: true as const, sites, site: { ...site, online: realtime.data.visitors } }
+  } catch {
+    // The cached site may be gone from the connection, so the list is read again.
+    return fetchOverviews(siteId)
+  }
 }
 
 export default function LiveVisitors() {
@@ -29,42 +40,58 @@ export default function LiveVisitors() {
 
   if (data && !data.connected) {
     return (
-      <MenuBarExtra icon={Icon.BarChart} isLoading={isLoading} tooltip="Highseat">
+      <MenuBarExtra
+        icon={{ source: "menu-bar.svg", tintColor: Color.PrimaryText }}
+        isLoading={isLoading}
+        tooltip="Highseat"
+      >
         <MenuBarExtra.Item
           title="Connect Highseat"
-          onAction={() => launchCommand({ name: "view-sites", type: LaunchType.UserInitiated })}
+          onAction={async () => {
+            try {
+              await launchCommand({ name: "view-sites", type: LaunchType.UserInitiated })
+            } catch (error) {
+              await showFailureToast(error, { title: "Could not open View Sites" })
+            }
+          }}
         />
       </MenuBarExtra>
     )
   }
 
-  const live = data && "live" in data ? data : undefined
+  const site = data?.site
 
   return (
     <MenuBarExtra
       icon={{ source: "icon.png" }}
-      title={live ? formatCount(live.live ?? 0) : undefined}
-      tooltip={live?.site ? `Visitors on ${live.site.name} right now` : "Highseat"}
+      title={site && formatCount(site.online)}
+      tooltip={site ? `Visitors on ${site.name} right now` : "Highseat"}
       isLoading={isLoading}
     >
-      {live?.site && (
-        <MenuBarExtra.Section title={live.site.name}>
-          <MenuBarExtra.Item title={`${formatCount(live.live ?? 0)} right now`} />
-          <MenuBarExtra.Item title={`${formatCount(live.today ?? 0)} today`} />
+      {site && (
+        <MenuBarExtra.Section title={site.name}>
+          <MenuBarExtra.Item title={`${formatCount(site.online)} right now`} />
+          <MenuBarExtra.Item title={`${formatCount(site.visitors)} in the last 24 hours`} />
           <MenuBarExtra.Item
             title="Open Dashboard"
             icon={Icon.Globe}
-            onAction={() => open(`${APP_URL}/${live.site?.domain}/realtime`)}
+            shortcut={Keyboard.Shortcut.Common.Open}
+            onAction={() => open(`${APP_URL}/${site.domain}/realtime`)}
           />
         </MenuBarExtra.Section>
       )}
-      {data?.connected && (
-        <MenuBarExtra.Submenu title="Switch Site">
-          {data.sites.map(site => (
-            <MenuBarExtra.Item key={site.id} title={site.name} onAction={() => setSiteId(site.id)} />
-          ))}
-        </MenuBarExtra.Submenu>
-      )}
+      <MenuBarExtra.Section title="All Sites">
+        {data?.sites.map(row => (
+          <MenuBarExtra.Item
+            key={row.id}
+            icon={getSiteIcon(row)}
+            title={row.name}
+            subtitle={`${formatCount(row.online)} now · ${formatCount(row.visitors)} in 24 hours`}
+            tooltip={`Show ${row.name} in the menu bar`}
+            onAction={() => setSiteId(row.id)}
+          />
+        ))}
+      </MenuBarExtra.Section>
     </MenuBarExtra>
   )
 }

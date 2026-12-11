@@ -1,5 +1,6 @@
 import { withAccessToken } from "@raycast/utils"
-import { request, highseat } from "../lib/highseat"
+import { confirmSave } from "../lib/confirmation"
+import { highseat, request } from "../lib/highseat"
 
 type Input = {
   /** The site's domain as registered, or its id. */
@@ -18,3 +19,5 @@ export default withAccessToken(highseat)(async ({ site, id, ...body }: Input) =>
   if (id) return request("patch", "/sites/{site}/goals/{id}", { path: { site, id }, body })
   return request("post", "/sites/{site}/goals", { path: { site }, body })
 })
+
+export const confirmation = confirmSave<Input>("goal")

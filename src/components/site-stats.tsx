@@ -1,9 +1,11 @@
-import { Action, ActionPanel, Color, List } from "@raycast/api"
+import { Action, ActionPanel, Keyboard, List } from "@raycast/api"
 import type { ReactElement } from "react"
 import { useCachedPromise, useCachedState } from "@raycast/utils"
-import { formatChange, formatCount, formatDuration, formatMoney, formatPercent } from "../lib/format"
+import { formatCount, formatCountry } from "../lib/format"
 import { api, APP_URL } from "../lib/highseat"
-import { DEFAULT_PERIOD } from "../lib/periods"
+import { getChangeColor, getOverviewFigures } from "../lib/overview"
+import { DEFAULT_PERIOD, getCompare } from "../lib/periods"
+import { LoadError, RefreshAction } from "./load-state"
 import { PeriodDropdown } from "./period-dropdown"
 import { Site, SwitchSiteAction } from "./site-picker"
 
@@ -11,6 +13,8 @@ const ROWS_PER_SECTION = 5
 
 interface SiteStatsProps {
   site: Site
+  /** Set on a pushed view only, because a command's root view shows the command's own title. */
+  title?: string
   sites?: Site[]
   onSwitchSite?: (siteId: string) => void
 }
@@ -22,12 +26,6 @@ interface StatItemProps {
   /** True when a lower figure is the good direction, as for a bounce rate. */
   lowerIsBetter?: boolean
   actions: ReactElement
-}
-
-function getChangeColor(change: string, lowerIsBetter?: boolean) {
-  const isUp = change.startsWith("+")
-  if (change === "0%") return Color.SecondaryText
-  return isUp === !lowerIsBetter ? Color.Green : Color.Red
 }
 
 function StatItem({ title, value, change, lowerIsBetter, actions }: StatItemProps) {
@@ -44,8 +42,7 @@ function StatItem({ title, value, change, lowerIsBetter, actions }: StatItemProp
 }
 
 async function fetchStats(site: string, period: string) {
-  // All time has no earlier range to compare with.
-  const compare = period === "all" ? "off" : "previous"
+  const compare = getCompare(period)
   const limit = ROWS_PER_SECTION
   const [overview, pages, sources, countries] = await Promise.all([
     api.get("/sites/{site}/overview", { path: { site }, query: { period, compare } }),
@@ -57,16 +54,20 @@ async function fetchStats(site: string, period: string) {
   return { overview, pages: pages.data, sources: sources.data, countries: countries.data }
 }
 
-export function SiteStats({ site, sites = [], onSwitchSite }: SiteStatsProps) {
+export function SiteStats({ site, title, sites = [], onSwitchSite }: SiteStatsProps) {
   const [period, setPeriod] = useCachedState("period", DEFAULT_PERIOD)
-  const { data, isLoading } = useCachedPromise(fetchStats, [site.id, period])
-  const overview = data?.overview.data
-  const previous = overview?.previous
-  const currency = data?.overview.meta.currency ?? "USD"
+  const { data, isLoading, error, revalidate } = useCachedPromise(fetchStats, [site.id, period], {
+    keepPreviousData: true,
+  })
 
   const actions = (
     <ActionPanel>
-      <Action.OpenInBrowser title="Open Dashboard" url={`${APP_URL}/${site.domain}`} />
+      <Action.OpenInBrowser
+        title="Open Dashboard"
+        url={`${APP_URL}/${site.domain}`}
+        shortcut={Keyboard.Shortcut.Common.Open}
+      />
+      <RefreshAction onRefresh={revalidate} />
       {onSwitchSite && <SwitchSiteAction sites={sites} onSelect={onSwitchSite} />}
     </ActionPanel>
   )
@@ -74,51 +75,16 @@ export function SiteStats({ site, sites = [], onSwitchSite }: SiteStatsProps) {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={site.name}
+      navigationTitle={title}
       searchBarPlaceholder={`Filter ${site.domain}`}
       searchBarAccessory={<PeriodDropdown value={period} onChange={setPeriod} />}
     >
-      {overview && (
+      {error && !isLoading && <LoadError error={error} actions={actions} />}
+      {data && (
         <List.Section title="Overview">
-          <StatItem
-            title="Visitors"
-            value={formatCount(overview.visitors)}
-            change={formatChange(overview.visitors, previous?.visitors)}
-            actions={actions}
-          />
-          <StatItem
-            title="Pageviews"
-            value={formatCount(overview.pageviews)}
-            change={formatChange(overview.pageviews, previous?.pageviews)}
-            actions={actions}
-          />
-          <StatItem
-            title="Sessions"
-            value={formatCount(overview.sessions)}
-            change={formatChange(overview.sessions, previous?.sessions)}
-            actions={actions}
-          />
-          <StatItem
-            title="Bounce Rate"
-            value={formatPercent(overview.bounceRate)}
-            change={formatChange(overview.bounceRate, previous?.bounceRate)}
-            lowerIsBetter
-            actions={actions}
-          />
-          <StatItem
-            title="Session Duration"
-            value={formatDuration(overview.avgDuration)}
-            change={formatChange(overview.avgDuration, previous?.avgDuration)}
-            actions={actions}
-          />
-          {overview.hasRevenue && (
-            <StatItem
-              title="Revenue"
-              value={formatMoney(overview.revenue, currency)}
-              change={formatChange(overview.revenue, previous?.revenue)}
-              actions={actions}
-            />
-          )}
+          {getOverviewFigures(data.overview).map(figure => (
+            <StatItem key={figure.title} {...figure} actions={actions} />
+          ))}
         </List.Section>
       )}
       <List.Section title="Top Pages">
@@ -142,7 +108,7 @@ export function SiteStats({ site, sites = [], onSwitchSite }: SiteStatsProps) {
           // An empty name is a visitor whose country could not be resolved.
           <StatItem
             key={country.name}
-            title={country.name || "Unknown"}
+            title={country.name ? formatCountry(country.name) : "Unknown"}
             value={formatCount(country.visitors)}
             actions={actions}
           />
