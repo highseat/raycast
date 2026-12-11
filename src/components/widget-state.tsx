@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Icon, Widget } from "@raycast/api"
+import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api"
 import { showFailureToast, useCachedPromise } from "@raycast/utils"
 import { useEffect } from "react"
 import { APP_URL, highseat, isConnected } from "../lib/highseat"
+import type { Site, SiteLaunchContext } from "./site-picker"
 
 type Fetcher<Args extends unknown[], Data> = (...args: Args) => Promise<Data>
 
@@ -63,14 +64,61 @@ export function ConnectAction({ onConnect }: ConnectActionProps) {
   )
 }
 
+type SiteCommand = "view-stats" | "view-goals"
+
+const COMMAND_TITLES: Record<SiteCommand, string> = {
+  "view-stats": "View Stats",
+  "view-goals": "View Goals",
+}
+
+interface SiteActionsProps {
+  site: Site
+  command: SiteCommand
+  /** The dashboard page the browser action opens, under the site's own path. */
+  page?: string
+}
+
+/** Opens a site in a Highseat command, so a click stays in Raycast, with the dashboard second. */
+function SiteActions({ site, command, page = "" }: SiteActionsProps) {
+  const context: SiteLaunchContext = { siteId: site.id }
+
+  return (
+    <>
+      <Action
+        title={COMMAND_TITLES[command]}
+        icon={Icon.LineChart}
+        onAction={async () => {
+          try {
+            await launchCommand({ name: command, type: LaunchType.UserInitiated, context })
+          } catch (error) {
+            await showFailureToast(error, { title: `Could not open ${COMMAND_TITLES[command]}` })
+          }
+        }}
+      />
+      <Action.OpenInBrowser title="Open Dashboard" url={`${APP_URL}/${site.domain}${page}`} />
+    </>
+  )
+}
+
+/** The actions of one site's item on a card. */
+export function SiteItemActions(props: SiteActionsProps) {
+  return (
+    <ActionPanel>
+      <SiteActions {...props} />
+    </ActionPanel>
+  )
+}
+
 interface WidgetActionsProps {
   connected: boolean | undefined
-  url?: string
+  /** The site the card shows, when it shows one: its first action opens the site in `command`. */
+  site?: Site
+  command?: SiteCommand
   onRefresh: () => void
 }
 
-/** The card's own actions: connect when signed out, otherwise open the dashboard and refresh. */
-export function WidgetActions({ connected, url = APP_URL, onRefresh }: WidgetActionsProps) {
+/** The card's own actions: connect when signed out, otherwise open the site or the dashboard, and refresh. */
+export function WidgetActions({ connected, site, command = "view-stats", onRefresh }: WidgetActionsProps) {
   if (connected === false) {
     return (
       <ActionPanel>
@@ -81,7 +129,11 @@ export function WidgetActions({ connected, url = APP_URL, onRefresh }: WidgetAct
 
   return (
     <ActionPanel>
-      <Action.OpenInBrowser title="Open Dashboard" url={url} />
+      {site ? (
+        <SiteActions site={site} command={command} />
+      ) : (
+        <Action.OpenInBrowser title="Open Dashboard" url={APP_URL} />
+      )}
       <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={onRefresh} />
     </ActionPanel>
   )

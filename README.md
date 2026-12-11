@@ -19,7 +19,7 @@ Add these to the top of Raycast's root search from Manage Widgets:
 - **Site Stats** shows today's visitors, pageviews, bounce rate, session time and revenue for the site you last picked in a command.
 - **Goals** shows each goal's conversion rate over the last 7 days as a ring, for the same site.
 
-A widget never opens your browser on its own. Until you connect, it shows a Connect Highseat action.
+Click a site on a widget to open it in View Stats, or a goal to open View Goals. A widget never opens your browser on its own. Until you connect, it shows a Connect Highseat action.
 
 ## AI
 

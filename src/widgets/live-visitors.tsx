@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Widget } from "@raycast/api"
-import { useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
+import { Widget } from "@raycast/api"
+import { SiteItemActions, useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
 import { formatCount } from "../lib/format"
-import { api, APP_URL } from "../lib/highseat"
+import { api } from "../lib/highseat"
 
 /** A live count goes stale fast, so a card on screen reads it again each minute. */
 const REFRESH_SECONDS = 60
@@ -36,11 +36,7 @@ export default function LiveVisitorsWidget() {
             title={site.name}
             value={formatCount(site.online)}
             tooltip={`${formatCount(site.online)} on ${site.name} now, ${formatCount(site.visitors)} in the last 24 hours`}
-            actions={
-              <ActionPanel>
-                <Action.OpenInBrowser title="Open Realtime" url={`${APP_URL}/${site.domain}/realtime`} />
-              </ActionPanel>
-            }
+            actions={<SiteItemActions site={site} command="view-stats" page="/realtime" />}
           />
         ))}
     </Widget.Stats>
